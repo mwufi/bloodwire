@@ -1,6 +1,6 @@
 import { asModule, compatible, instantiate } from "./module.mjs"
 import { allocate, storage, handleOf, isWasmBuffer } from "./memory.mjs"
-import { arrays, checkArray, disjoint, input, output } from "./scalars.mjs"
+import { arrays, byteSize, checkArray, disjoint, input, output, shared, validBools } from "./scalars.mjs"
 
 function counters() {
   return {
@@ -30,11 +30,13 @@ function prepare(ctx, fn, args) {
       if (kind === "ref" && item.length !== 1) throw new RangeError(`${name} needs one element`)
       item.validate?.()
       disjoint(ranges, item, 0, item.bytes, param)
+      if (param.mutable && item.listeners?.size) item.dirty = true
       raw.push(item.address)
       if (kind === "slice") raw.push(item.length)
     } else {
       if (!Object.hasOwn(arrays, type)) throw new TypeError(`${name} needs a ${type} handle`)
-      checkArray(value, param)
+      checkArray(value, param, ctx.worker)
+      byteSize(value.length, arrays[type].BYTES_PER_ELEMENT)
       if (isWasmBuffer(value.buffer) || value.buffer === ctx.exports.memory.buffer) {
         throw new TypeError(`Pass the Bloodwire handle for ${name}, not its borrowed .view`)
       }
@@ -57,7 +59,9 @@ function invoke(ctx, fn, args) {
       copy.address = ctx.allocate(copy.bytes)
       raw[copy.index] = copy.address
       const T = arrays[copy.param.type]
-      new T(ctx.exports.memory.buffer, copy.address, copy.value.length).set(copy.value)
+      const target = new T(ctx.exports.memory.buffer, copy.address, copy.value.length)
+      target.set(copy.value)
+      if (copy.param.type === "bool" && shared(copy.value)) validBools(target, copy.param.name)
       metrics.bytesIn += copy.bytes
     }
     metrics.calls++
@@ -76,6 +80,7 @@ function invoke(ctx, fn, args) {
     throw error
   } finally {
     for (const { address, bytes } of copies) ctx.free(address, bytes)
+    if (ctx.ready()) ctx.refresh()
     if (ctx.profile) {
       const duration = performance.now() - start
       metrics.elapsedMs += duration
@@ -94,8 +99,10 @@ export function create(source, options = {}) {
     abi,
     exports: instantiate(module),
     profile: options.profile ?? false,
+    worker: options.worker === true,
     metrics: counters(),
     liveBytes: 0,
+    ready: () => status === "ready",
     check() {
       if (status !== "ready") throw new Error(`Bloodwire instance is ${status}. Create a fresh instance.`)
     },
@@ -134,6 +141,7 @@ export function create(source, options = {}) {
     },
   }
   const store = storage(ctx)
+  ctx.refresh = store.refresh
   const stats = () => ({
     ...ctx.metrics,
     functions: Object.fromEntries(Object.entries(ctx.metrics.functions).map(([k, v]) => [k, { ...v }])),
@@ -160,6 +168,7 @@ export function create(source, options = {}) {
       ctx.metrics.swaps++
       ctx.metrics.migratedBytes += bytes
       ctx.metrics.allocations += allocations
+      store.refresh()
       return bytes
     },
     dispose() {

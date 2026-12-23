@@ -1,3 +1,5 @@
+import { observe } from "./memory.mjs"
+
 // Each upload reads the current view. A borrowed TypedArray can detach during
 // allocation, or keep pointing at a retired instance after a hot reload.
 function offset(value) {
@@ -31,7 +33,7 @@ export function threeAttribute(THREE, source, itemSize, normalized = false) {
   }
   const attribute = new THREE.BufferAttribute(array, itemSize, normalized)
   if (THREE.DynamicDrawUsage !== undefined) attribute.setUsage(THREE.DynamicDrawUsage)
-  return {
+  const link = {
     attribute,
     update(start = 0, count = source.length - start) {
       const next = source.view
@@ -49,4 +51,6 @@ export function threeAttribute(THREE, source, itemSize, normalized = false) {
       return attribute
     },
   }
+  link.dispose = source[observe](() => link.update())
+  return link
 }

@@ -7,6 +7,31 @@ import { moduleFor } from "./helpers.mjs"
 
 const mod = moduleFor("boundary")
 
+test("inspector flags copy spikes and sustained handle growth without flooding the host", () => {
+  const dom = new JSDOM("<body></body>")
+  const api = create(mod)
+  const warnings = []
+  const panel = inspect(api, {
+    parent: dom.window.document.body, copyLimit: 12, growthFrames: 3,
+    onWarning: message => warnings.push(message),
+  })
+  for (let i = 0; i < 2; i++) {
+    api.scale_in_place(new Float32Array(2), 2)
+    panel.frame()
+  }
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /persistent buffer/)
+  for (let i = 0; i < 4; i++) {
+    api.buffer.f32(2)
+    panel.frame()
+  }
+  assert.equal(warnings.length, 2)
+  assert.match(warnings[1], /dispose/)
+  api.dispose()
+  panel.dispose()
+  dom.window.close()
+})
+
 test("Three.js keeps its BufferAttribute across memory growth and hot swaps", () => {
   const api = create(mod)
   const positions = api.buffer.f32(6)
@@ -17,25 +42,28 @@ test("Three.js keeps its BufferAttribute across memory growth and hot swaps", ()
   assert.equal(link.attribute.usage, THREE.DynamicDrawUsage)
   assert.equal(link.attribute.count, 2)
   api.scale_in_place(positions, 2)
-  link.update(0, 3)
   assert.equal(link.attribute.version, 1)
+  link.update(0, 3)
+  assert.equal(link.attribute.version, 2)
   assert.deepEqual(link.attribute.updateRanges, [{ start: 0, count: 3 }])
   assert.equal(link.attribute.getY(0), 4)
   const old = link.attribute.array
   api.buffer.u8(api.stats().memoryBytes * 2)
   assert.equal(old.byteLength, 0)
-  link.update()
   assert.equal(link.attribute.array, positions.view)
   assert.equal(link.attribute.updateRanges.length, 0)
   api.swap(mod)
   api.scale_in_place(positions, 2)
-  link.update()
   assert.equal(mesh.getAttribute("position"), link.attribute)
   assert.equal(link.attribute.array, positions.view)
   assert.equal(link.attribute.getZ(1), 24)
   assert.throws(() => threeAttribute(THREE, positions, 5), RangeError)
   assert.throws(() => threeAttribute(THREE, api.buffer.f64(3), 3), TypeError)
   assert.throws(() => link.update(3, 4), RangeError)
+  const version = link.attribute.version
+  link.dispose()
+  api.scale_in_place(positions, 3)
+  assert.equal(link.attribute.version, version)
   mesh.dispose()
   api.dispose()
   assert.throws(() => link.update(), /disposed/)

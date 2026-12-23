@@ -1,5 +1,5 @@
 import { compatible, loadModule } from "./module.mjs"
-import { arrays, byteSize, checkArray, input, disjoint } from "./scalars.mjs"
+import { arrays, byteSize, checkArray, input, disjoint, shared } from "./scalars.mjs"
 import { handleOf, isWasmBuffer } from "./memory.mjs"
 
 const remote = new WeakMap()
@@ -77,6 +77,7 @@ export async function worker(source, options = {}) {
     throw error
   }
   const buffer = Object.create(null), struct = Object.create(null)
+  const sharedArrays = Object.create(null)
   function wrap(key, type, length, record) {
     let disposed = false
     function check() {
@@ -106,6 +107,12 @@ export async function worker(source, options = {}) {
     return Object.freeze(handle)
   }
   for (const [name, T] of Object.entries(arrays)) {
+    sharedArrays[name] = length => {
+      if (typeof SharedArrayBuffer === "undefined") {
+        throw new Error("SharedArrayBuffer is unavailable. Browsers need cross-origin isolation.")
+      }
+      return new T(new SharedArrayBuffer(byteSize(length, T.BYTES_PER_ELEMENT)))
+    }
     buffer[name] = async length => {
       byteSize(length, T.BYTES_PER_ELEMENT)
       return wrap(await send({ op: "buffer", name, length }), name, length, false)
@@ -115,7 +122,7 @@ export async function worker(source, options = {}) {
     struct[name] = async initial => wrap(await send({ op: "struct", name, initial }), name, 1, true)
   }
   const api = {
-    buffer: Object.freeze(buffer), struct: Object.freeze(struct), terminate,
+    buffer: Object.freeze(buffer), struct: Object.freeze(struct), shared: Object.freeze(sharedArrays), terminate,
     stats: () => send({ op: "stats" }),
     frame: () => send({ op: "frame" }),
     async swap(source) {
@@ -145,9 +152,12 @@ export async function worker(source, options = {}) {
         if (handleOf(value) || !Object.hasOwn(arrays, param.type)) {
           throw new TypeError(`${param.name} needs a worker handle`)
         }
-        checkArray(value, param)
+        checkArray(value, param, true)
         if (isWasmBuffer(value.buffer)) throw new TypeError("Do not pass borrowed memory to a worker")
         disjoint(ranges, value.buffer, value.byteOffset, value.byteLength, param)
+        // A fixed SharedArrayBuffer travels by reference. Blood's exported
+        // memory is still private, so the worker copies across that boundary.
+        if (shared(value)) return { value }
         // Copy just the logical subarray. The caller keeps its original buffer.
         const copy = new arrays[param.type](value)
         transfer.push(copy.buffer)

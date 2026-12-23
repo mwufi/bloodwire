@@ -48,10 +48,16 @@ export function validBools(view, name) {
   }
 }
 
-export function checkArray(value, param) {
+export function shared(view) {
+  return typeof SharedArrayBuffer !== "undefined" && view.buffer instanceof SharedArrayBuffer
+}
+
+export function checkArray(value, param, allowShared = false) {
   const T = arrays[param.type]
   if (!(value instanceof T)) throw new TypeError(`${param.name} needs a ${T.name}`)
-  if (!(value.buffer instanceof ArrayBuffer) || value.buffer.resizable) {
+  if (shared(value) && allowShared) {
+    if (value.buffer.growable) throw new TypeError(`${param.name} needs a fixed SharedArrayBuffer`)
+  } else if (!(value.buffer instanceof ArrayBuffer) || value.buffer.resizable) {
     throw new TypeError(`${param.name} needs a fixed, unshared ArrayBuffer`)
   }
   // Reading a detached view's length silently gives zero in some engines.

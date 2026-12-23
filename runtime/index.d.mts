@@ -101,10 +101,25 @@ export interface InstanceBase {
 }
 export interface WorkerBase {
   readonly buffer: { readonly [K in Scalar]: (length: number) => Promise<RemoteBuffer<K>> }
+  readonly shared: { readonly [K in Scalar]: (length: number) => SharedElements[K] }
   stats(): Promise<Stats>
   frame(): Promise<Stats>
   swap(source: Location): Promise<number>
   terminate(): Promise<void>
+}
+
+export interface SharedElements {
+  i8: Int8Array<SharedArrayBuffer>
+  u8: Uint8Array<SharedArrayBuffer>
+  i16: Int16Array<SharedArrayBuffer>
+  u16: Uint16Array<SharedArrayBuffer>
+  i32: Int32Array<SharedArrayBuffer>
+  u32: Uint32Array<SharedArrayBuffer>
+  i64: BigInt64Array<SharedArrayBuffer>
+  u64: BigUint64Array<SharedArrayBuffer>
+  f32: Float32Array<SharedArrayBuffer>
+  f64: Float64Array<SharedArrayBuffer>
+  bool: Uint8Array<SharedArrayBuffer>
 }
 
 export function loadModule(source: Location): Promise<WebAssembly.Module>
@@ -113,13 +128,14 @@ export function create(source: Source, options?: Options & { expected?: ABI }): 
 export function worker(source: Location, options?: Options & { expected?: ABI }): Promise<WorkerBase>
 export function inspect(api: InstanceBase, options?: {
   parent?: HTMLElement, title?: string, interval?: number
+  copyLimit?: number, growthFrames?: number, onWarning?: (message: string, stats: Stats) => void
 }): { element: HTMLElement, frame(): Stats, dispose(): void }
 
 type Vertex = Exclude<Scalar, "i64" | "u64" | "f64">
 export function threeAttribute<A>(
   THREE: { BufferAttribute: new(array: Elements[Vertex], size: number, normalized?: boolean) => A },
   source: BufferHandle<Vertex>, itemSize: number, normalized?: boolean
-): { attribute: A, update(start?: number, count?: number): A }
+): { attribute: A, update(start?: number, count?: number): A, dispose(): void }
 
 export function writeGL(gl: Pick<WebGLRenderingContext, "bufferSubData">, target: number,
   source: BufferHandle, byteOffset?: number): number

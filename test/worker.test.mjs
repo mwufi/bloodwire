@@ -5,6 +5,25 @@ import { fixture, moduleFor } from "./helpers.mjs"
 
 const mod = moduleFor("boundary")
 
+test("shared arrays update the same backing store and still count Wasm copies", async t => {
+  const api = await worker(mod)
+  t.after(() => api.terminate())
+  const values = api.shared.f32(4)
+  assert.ok(values.buffer instanceof SharedArrayBuffer)
+  const other = new Float32Array(values.buffer)
+  values.set([7, 2, 3, 9])
+  await api.scale_in_place(values.subarray(1, 3), 2)
+  assert.deepEqual([...other], [7, 4, 6, 9])
+  const stats = await api.frame()
+  assert.equal(stats.bytesIn, 8)
+  assert.equal(stats.bytesOut, 8)
+  await assert.rejects(api.copy_f32(values, other), /overlap/)
+  const bytes = api.shared.u8(1)
+  bytes[0] = 5
+  await assert.rejects(api.try_read(bytes, 2), WebAssembly.RuntimeError)
+  assert.equal(bytes[0], 5)
+})
+
 test("worker copies subarrays, preserves wide values and sends only written arguments back", async t => {
   const api = await worker(mod)
   t.after(() => api.terminate())

@@ -3,7 +3,10 @@ const bytes = n => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + "
 
 // Explicit frame boundaries keep this in sync with the host's animation loop.
 // There are no global listeners, timers or DOM work at import time.
-export function inspect(api, { parent = document.body, title = "Bloodwire", interval = 180 } = {}) {
+export function inspect(api, {
+  parent = document.body, title = "Bloodwire", interval = 180,
+  copyLimit = 1024 * 1024, growthFrames = 60, onWarning,
+} = {}) {
   const doc = parent.ownerDocument
   const host = doc.createElement("aside")
   host.setAttribute("aria-label", title)
@@ -49,14 +52,30 @@ export function inspect(api, { parent = document.body, title = "Bloodwire", inte
   const memory = row("Wasm memory")
   const detail = doc.createElement("small")
   body.append(detail)
+  const warning = doc.createElement("small")
+  warning.style.color = "#ffce7a"
+  warning.setAttribute("role", "status")
+  warning.style.display = "none"
+  body.append(warning)
   root.append(style, body)
   parent.append(host)
   const samples = []
-  let previous = -Infinity
+  let previous = -Infinity, lastCount = 0, growing = 0, lastWarning = ""
   function render(stats, now) {
     samples.push(stats.profile ? stats.elapsedMs : stats.calls)
     if (samples.length > 60) samples.shift()
-    if (now - previous < interval && stats.status === "ready") return
+    growing = stats.liveHandles > lastCount ? growing + 1 : 0
+    lastCount = stats.liveHandles
+    const messages = []
+    if (stats.bytesIn + stats.bytesOut > copyLimit) {
+      messages.push("Heavy copying. Try a persistent buffer.")
+    }
+    if (growing >= growthFrames) messages.push("Live handles keep growing. Check dispose() calls.")
+    const text = messages.join(" ")
+    const changed = text !== lastWarning
+    lastWarning = text
+    if (changed && text) onWarning?.(text, stats)
+    if (!changed && now - previous < interval && stats.status === "ready") return
     previous = now
     status.textContent = stats.status === "ready" && stats.profile ? stats.elapsedMs.toFixed(2) + " ms" : stats.status
     calls.textContent = String(stats.calls)
@@ -64,6 +83,8 @@ export function inspect(api, { parent = document.body, title = "Bloodwire", inte
     copy.textContent = bytes(stats.bytesIn) + " / " + bytes(stats.bytesOut)
     live.textContent = stats.liveHandles + " · " + bytes(stats.liveBytes)
     memory.textContent = bytes(stats.memoryBytes)
+    warning.style.display = text ? "block" : "none"
+    warning.textContent = text
     const max = Math.max(0.001, ...samples)
     line.setAttribute("points", samples.map((n, i) => `${i * 200 / 59},${31 - n * 29 / max}`).join(" "))
     const top = Object.entries(stats.functions).sort((a, b) => b[1].elapsedMs - a[1].elapsedMs)[0]

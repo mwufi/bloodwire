@@ -2,6 +2,7 @@ import { arrays, byteSize, input, output, validBools } from "./scalars.mjs"
 
 const handles = new WeakMap()
 const memories = new WeakSet()
+export const observe = Symbol.for("bloodwire.buffer.observe.v1")
 export const handleOf = value => handles.get(value)
 export const isWasmBuffer = buffer => memories.has(buffer)
 
@@ -17,6 +18,17 @@ export function allocate(exports, bytes) {
 
 export function storage(ctx) {
   const live = new Set()
+  const watched = new Set()
+  function refresh() {
+    if (!watched.size) return
+    const memory = ctx.exports.memory.buffer
+    for (const item of watched) {
+      if (!item.dirty && item.last === memory) continue
+      item.last = memory
+      item.dirty = false
+      for (const update of item.listeners) update()
+    }
+  }
   const buffer = Object.create(null)
   const struct = Object.create(null)
   const check = item => {
@@ -38,10 +50,14 @@ export function storage(ctx) {
     ctx.liveBytes += bytes
     // Blood may recycle a block, including a record's padding.
     bytesFor(item).fill(0)
+    refresh()
     return item
   }
   function dispose(item) {
     if (!live.delete(item)) return
+    watched.delete(item)
+    item.listeners?.clear()
+    item.last = undefined
     item.invalidate?.()
     ctx.liveBytes -= item.bytes
     ctx.free(item.address, item.bytes)
@@ -58,6 +74,20 @@ export function storage(ctx) {
       const handle = {
         length,
         byteLength: item.bytes,
+        [observe](listener) {
+          check(item)
+          item.last = ctx.exports.memory.buffer
+          item.listeners ??= new Set()
+          item.listeners.add(listener)
+          watched.add(item)
+          return () => {
+            item.listeners.delete(listener)
+            if (!item.listeners.size) {
+              watched.delete(item)
+              item.last = undefined
+            }
+          }
+        },
         get view() {
           check(item)
           const memory = ctx.exports.memory.buffer
@@ -122,6 +152,7 @@ export function storage(ctx) {
     struct[name] = Object.freeze(make)
   }
   return {
+    refresh,
     buffer: Object.freeze(buffer),
     struct: Object.freeze(struct),
     get count() { return live.size },

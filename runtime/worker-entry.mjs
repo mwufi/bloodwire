@@ -12,7 +12,7 @@ function protocol(send) {
     const { op, key, name } = msg
     switch (op) {
       case "init":
-        api = create(msg.module, { profile: msg.profile, expected: msg.abi })
+        api = create(msg.module, { profile: msg.profile, expected: msg.abi, worker: true })
         return
       case "call": {
         const args = msg.args.map(arg => "handle" in arg ? resource(arg.handle) : arg.value)
