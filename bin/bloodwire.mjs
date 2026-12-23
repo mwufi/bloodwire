@@ -23,6 +23,9 @@ const help = `Bloodwire ${version} · JavaScript bindings for Blood 0.0.19
   bloodwire pack [pkg] --name NAME --version 1.0.0 [-o dir]
     --license MIT --license-file FILE  Include the author's distribution license
     --readme FILE                      Supply a custom package README
+  bloodwire publish [pkg] [pack flags] Preview a public npm package
+    --execute                          Publish it to the configured npm registry
+    --provenance                       Request npm build provenance in CI
 
 Source commands accept --blood PATH or BLOOD_BIN. Paths are relative to
 the working directory. Pack writes an npm tarball and never publishes it.`
@@ -46,10 +49,11 @@ async function main([command, ...args]) {
     inspect: ["blood", "state-version"],
     test: ["blood", "compare", "vectors", "tolerance", "cc"],
     pack: ["blood", "out", "name", "version", "readme", "license", "license-file", "state-version"],
+    publish: ["blood", "name", "version", "readme", "license", "license-file", "state-version", "execute", "provenance", "dry-run"],
   }
   if (!Object.hasOwn(commands, command)) throw new Error(`Unknown command ${command}. Run bloodwire --help.`)
   const options = Object.fromEntries(commands[command].map(key => [key, {
-    type: ["check", "types-only"].includes(key) ? "boolean" : "string",
+    type: ["check", "types-only", "execute", "provenance", "dry-run"].includes(key) ? "boolean" : "string",
     ...(key === "out" ? { short: "o" } : {}),
   }]))
   const { positionals, values: v } = parseArgs({ args, options, allowPositionals: true })
@@ -96,12 +100,32 @@ async function main([command, ...args]) {
       console.log(`${result.cases} cases and ${result.ticks} calls matched across ${result.targets.join(", ")}.`)
       break
     }
+    case "publish":
     case "pack": {
-      const result = await pack(source, {
+      const options = {
         ...base, name: v.name, version: v.version, readme: v.readme,
         license: v.license, licenseFile: v["license-file"],
+      }
+      if (command === "pack") {
+        const result = await pack(source, options)
+        console.log(`Packed ${result.path} (${result.size} bytes)`)
+        return
+      }
+      if (v["dry-run"] && v.execute) throw new Error("Choose either --execute or --dry-run")
+      await usingTemp(async out => {
+        const result = await pack(source, { ...options, out })
+        const target = `${v.name}@${v.version}`
+        if (!v.execute) {
+          console.log(`Previewed ${target} (${result.size} bytes, ${v.license ?? "UNLICENSED"}). No upload. Pass --execute to publish publicly.`)
+          return
+        }
+        const args = ["publish", result.path, "--ignore-scripts", "--access", "public"]
+        if (v.provenance) args.push("--provenance")
+        const { spawnSync } = await import("node:child_process")
+        const child = spawnSync("npm", args, { stdio: "inherit" })
+        if (child.error) throw child.error
+        if (child.status !== 0) throw new Error(`npm could not publish ${target}`)
       })
-      console.log(`Packed ${result.path} (${result.size} bytes)`)
     }
   }
 }
