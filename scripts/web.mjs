@@ -13,7 +13,8 @@ const style = result.output.find(o => o.fileName.endsWith(".css"))
 const index = result.output.find(o => o.fileName.endsWith(".html"))
 if (chunks.length !== 1 || !index || !style) throw new Error("Expected a self-contained demo")
 const credits = await Promise.all([
-  "NOTICE", "LICENSE", "licenses/blood/LICENSE", "node_modules/three/LICENSE",
+  "NOTICE", "LICENSE", "licenses/blood/LICENSE", "licenses/blood/THIRD-PARTY-NOTICES.md",
+  "licenses/blood/UNICODE-LICENSE.txt", "node_modules/three/LICENSE",
 ].map(file => readFile(join(root, file), "utf8")))
 const script = chunks[0].code.replace(/<\/script/gi, "<\\/script")
 const html = String(index.source)

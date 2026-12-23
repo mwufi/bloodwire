@@ -16,7 +16,7 @@ const runtime = {
 }
 const reserved = new Set([
   ...Object.keys(runtime), "then", "default", "__proto__", "constructor", "prototype",
-  "buffer", "struct", "swap", "stats", "frame", "dispose", "terminate", "memory",
+  "buffer", "struct", "shared", "swap", "stats", "frame", "dispose", "terminate", "memory",
 ])
 const roundUp = (value, alignment) => Math.ceil(value / alignment) * alignment
 

@@ -51,6 +51,11 @@ test("rejects stale headers, wrong signedness and length pairs without slice sem
   assert.throws(() => deriveABI({ ...source, declarations: integers }), /header mismatch/)
 })
 
+test("an export cannot replace the worker's shared buffer factory", () => {
+  const conflict = header.replace("void step(", "void shared(")
+  assert.throws(() => deriveABI({ ...source, header: conflict }), /shared.*--types-only/)
+})
+
 test("checks actual machine types even for equal-arity functions", () => {
   const binary = structuredClone(source.binary)
   binary.functions.step = structuredClone(binary.functions.step)
