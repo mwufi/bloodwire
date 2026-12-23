@@ -155,6 +155,7 @@ export function storage(ctx) {
   }
   return {
     refresh,
+    watching: () => watched.size > 0,
     buffer: Object.freeze(buffer),
     struct: Object.freeze(struct),
     get count() { return live.size },

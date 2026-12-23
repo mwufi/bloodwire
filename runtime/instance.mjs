@@ -9,17 +9,18 @@ function counters() {
   }
 }
 
-function prepare(ctx, fn, args) {
+function prepare(ctx, fn, args, raw) {
   if (args.length !== fn.params.length) {
     throw new TypeError(`${fn.name} expects ${fn.params.length} arguments, got ${args.length}`)
   }
-  const raw = [], copies = [], ranges = []
+  const ranges = fn.checkOverlap ? [] : null
+  let offset = 0, copies
   for (let i = 0; i < args.length; i++) {
     const param = fn.params[i]
     const value = args[i]
     const { name, kind, type } = param
     if (kind === "value") {
-      raw.push(input(type, value, name))
+      raw[offset++] = input(type, value, name)
       continue
     }
     const item = handleOf(value)
@@ -29,10 +30,9 @@ function prepare(ctx, fn, args) {
       if (type !== item.type) throw new TypeError(`${name} needs a ${type} buffer or record`)
       if (kind === "ref" && item.length !== 1) throw new RangeError(`${name} needs one element`)
       item.validate?.()
-      disjoint(ranges, item, 0, item.bytes, param)
-      if (param.mutable && item.listeners?.size) item.dirty = true
-      raw.push(item.address)
-      if (kind === "slice") raw.push(item.length)
+      if (ranges) disjoint(ranges, item, 0, item.bytes, param)
+      raw[offset++] = item.address
+      if (kind === "slice") raw[offset++] = item.length
     } else {
       if (!Object.hasOwn(arrays, type)) throw new TypeError(`${name} needs a ${type} handle`)
       checkArray(value, param, ctx.worker)
@@ -40,22 +40,22 @@ function prepare(ctx, fn, args) {
       if (isWasmBuffer(value.buffer) || value.buffer === ctx.exports.memory.buffer) {
         throw new TypeError(`Pass the Bloodwire handle for ${name}, not its borrowed .view`)
       }
-      disjoint(ranges, value.buffer, value.byteOffset, value.byteLength, param)
-      copies.push({ value, param, bytes: value.byteLength, index: raw.length, address: 0 })
-      raw.push(0)
-      if (kind === "slice") raw.push(value.length)
+      if (ranges) disjoint(ranges, value.buffer, value.byteOffset, value.byteLength, param)
+      copies ??= []
+      copies.push({ value, param, bytes: value.byteLength, index: offset++, address: 0 })
+      if (kind === "slice") raw[offset++] = value.length
     }
   }
-  return { raw, copies }
+  return copies
 }
 
-function invoke(ctx, fn, args) {
+function invoke(ctx, fn, args, raw) {
   ctx.check()
-  const { raw, copies } = prepare(ctx, fn, args)
+  const copies = prepare(ctx, fn, args, raw)
   const metrics = ctx.metrics
   const start = ctx.profile ? performance.now() : 0
   try {
-    for (const copy of copies) {
+    if (copies) for (const copy of copies) {
       copy.address = ctx.allocate(copy.bytes)
       raw[copy.index] = copy.address
       const T = arrays[copy.param.type]
@@ -66,9 +66,15 @@ function invoke(ctx, fn, args) {
     }
     metrics.calls++
     const result = ctx.exports[fn.name](...raw)
+    if (ctx.watching()) {
+      for (const i of fn.writes) {
+        const item = handleOf(args[i])
+        if (item?.listeners?.size) item.dirty = true
+      }
+    }
     // Both the allocator and the export may have grown memory. Reacquire
     // every view only after the call returns normally.
-    for (const { param, value, address, bytes } of copies) {
+    if (copies) for (const { param, value, address, bytes } of copies) {
       if (!param.mutable) continue
       const T = arrays[param.type]
       T.prototype.set.call(value, new T(ctx.exports.memory.buffer, address, value.length))
@@ -79,8 +85,8 @@ function invoke(ctx, fn, args) {
     ctx.poison(error)
     throw error
   } finally {
-    for (const { address, bytes } of copies) ctx.free(address, bytes)
-    if (ctx.ready()) ctx.refresh()
+    if (copies) for (const { address, bytes } of copies) ctx.free(address, bytes)
+    if (ctx.watching() && ctx.ready()) ctx.refresh()
     if (ctx.profile) {
       const duration = performance.now() - start
       metrics.elapsedMs += duration
@@ -88,6 +94,23 @@ function invoke(ctx, fn, args) {
       row.calls++
       row.elapsedMs += duration
     }
+  }
+}
+
+function bind(ctx, definition) {
+  const { params } = definition
+  const writes = params.flatMap((p, i) => p.mutable ? [i] : [])
+  const checkOverlap = writes.length > 0 && params.filter(p => p.kind !== "value").length > 1
+  const fn = { ...definition, writes, checkOverlap }
+  // Only scalars, addresses and lengths are stored here. Reuse the argument
+  // slots without keeping references to caller-owned arrays or handles.
+  const slots = params.length + params.filter(p => p.kind === "slice").length
+  let spare = new Array(slots)
+  return (...args) => {
+    const raw = spare ?? new Array(slots)
+    spare = undefined
+    try { return invoke(ctx, fn, args, raw) }
+    finally { spare = raw }
   }
 }
 
@@ -142,6 +165,7 @@ export function create(source, options = {}) {
   }
   const store = storage(ctx)
   ctx.refresh = store.refresh
+  ctx.watching = store.watching
   const stats = () => ({
     ...ctx.metrics,
     functions: Object.fromEntries(Object.entries(ctx.metrics.functions).map(([k, v]) => [k, { ...v }])),
@@ -182,6 +206,6 @@ export function create(source, options = {}) {
       }
     },
   }
-  for (const fn of abi.functions) api[fn.name] = (...args) => invoke(ctx, fn, args)
+  for (const fn of abi.functions) api[fn.name] = bind(ctx, fn)
   return Object.freeze(api)
 }
