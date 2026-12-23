@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { readFile, readdir, writeFile } from "node:fs/promises"
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { build, compile, compare } from "../../src/index.mjs"
@@ -39,6 +39,30 @@ test("CLI scaffold, build from a single source, inspect, drift detection and raw
   await writeFile(join(app, "lib.blood"), "not a Blood program\n")
   await assert.rejects(build(app, { out }), /lib.blood|Blood/)
   assert.ok(wasm.equals(await readFile(join(out, "module.wasm"))))
+}))
+
+test("a workspace build resolves the package name and isolates sibling exports", () => usingTemp(async root => {
+  const members = ["alpha", "beta"]
+  await writeFile(join(root, "workspace.blood"), 'Workspace { members: ["packages/alpha", "packages/beta"] }\n')
+  for (const member of members) {
+    const dir = join(root, "packages", member)
+    await mkdir(join(dir, "src"), { recursive: true })
+    await writeFile(join(dir, "package.blood"), `Package {
+      name: "lib-${member}"
+      src: "src"
+      version: "0.1.0"
+      ffi: Ffi { symbols: ["${member}_scaled"] }
+    }\n`)
+    await writeFile(join(dir, "src/main.blood"), `namespace ${member}
+@export("${member}_scaled")
+pub fn scaled(x: f32) -> f32 { x * 2.0 }\n`)
+  }
+  const { out } = await build(join(root, "packages/alpha/src/main.blood"), { out: join(root, "generated") })
+  const { load } = await import(pathToFileURL(join(out, "index.mjs")))
+  const api = await load()
+  assert.equal(api.alpha_scaled(15), 30)
+  assert.equal(api.beta_scaled, undefined)
+  api.dispose()
 }))
 
 test("a name that conflicts with the checked runtime still works in raw mode", () => usingTemp(async root => {

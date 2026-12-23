@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { endianness } from "node:os"
-import { buildBinary, run, usingTemp } from "./compiler.mjs"
+import { buildBinary, compilerBin, run, usingTemp } from "./compiler.mjs"
 import { arrays, input, output } from "../runtime/scalars.mjs"
 
 const native = {
@@ -57,7 +57,7 @@ export async function nativeRunner(build, cases, options) {
   if (endianness() !== "LE" || !["linux", "darwin"].includes(process.platform)) {
     throw new Error("Native comparison needs little-endian Linux or macOS with a C compiler")
   }
-  const bin = options.blood ?? process.env.BLOOD_BIN ?? "blood"
+  const bin = compilerBin(options)
   return usingTemp(async dir => {
     const { file, header } = await buildBinary(bin, build.root, dir, true)
     const types = { ...native }

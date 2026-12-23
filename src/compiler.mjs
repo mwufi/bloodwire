@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process"
 import { readFile, stat, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, resolve, dirname } from "node:path"
+import { join, resolve, dirname, relative } from "node:path"
 import { promisify } from "node:util"
 import { deriveABI, supported, target } from "./abi.mjs"
 import { inspectWasm, tagModule } from "./wasm.mjs"
@@ -42,9 +42,34 @@ export async function bloodVersion(bin, cwd) {
   return supported
 }
 
-export async function signatures(bin, root) {
+export function compilerBin(options) {
+  const name = options.blood ?? process.env.BLOOD_BIN ?? "blood"
+  return name.includes("/") ? resolve(name) : name
+}
+
+async function workspaceMember(bin, root) {
+  let parent = root
+  while (!await stat(join(parent, "workspace.blood")).catch(() => false)) {
+    if (dirname(parent) === parent) return { target: ".", scope: [] }
+    parent = dirname(parent)
+  }
+  // A manifest can name several dependencies before the package itself.
+  // Let Blood resolve each candidate and verify the member directory.
+  const manifest = await readFile(join(root, "package.blood"), "utf8")
+  for (const [, name] of manifest.matchAll(/\bname\s*:\s*"([A-Za-z0-9_][A-Za-z0-9_.-]*)"/g)) {
+    const info = await run(bin, ["pkg", "info", name, "--json"], root).catch(() => null)
+    if (!info) continue
+    const { source } = JSON.parse(info)
+    if (source?.kind !== "workspace" || resolve(parent, source.path) !== root) continue
+    const dir = relative(parent, root)
+    return { target: name, scope: dir ? ["--in", dir] : [] }
+  }
+  throw new Error(`Blood could not resolve ${root} as a member of ${parent}/workspace.blood`)
+}
+
+export async function signatures(bin, root, scope) {
   const query = async (...args) => JSON.parse(await run(bin, [...args, "--json"], root))
-  const { sigs, skipped } = await query("map", "--sig", "--limit", "100000")
+  const { sigs, skipped } = await query("map", "--sig", ...scope, "--limit", "100000")
   if (skipped) throw new Error(`blood map skipped ${skipped} declarations`)
   const items = sigs.filter(s => s.kind === "fn" && s.visibility === "pub")
   const candidates = new Map(items.map(s => [s.name, s.sig]))
@@ -65,11 +90,12 @@ export async function signatures(bin, root) {
 }
 
 export async function buildBinary(bin, root, dir, native = false) {
+  const member = await workspaceMember(bin, root)
   const file = join(dir, native ? (process.platform === "darwin" ? "libapp.dylib" : "libapp.so") : "module.wasm")
   const header = join(dir, native ? "native.h" : "module.h")
   const flags = native ? [] : ["--target", target]
-  await run(bin, ["build", ".", ...flags, "--emit", "cdylib", "--emit-header", header, "-o", file], root)
-  return { file, header: await readFile(header, "utf8") }
+  await run(bin, ["build", member.target, ...flags, "--emit", "cdylib", "--emit-header", header, "-o", file], root)
+  return { file, header: await readFile(header, "utf8"), scope: member.scope }
 }
 
 export async function usingTemp(fn) {
@@ -83,15 +109,15 @@ export async function usingTemp(fn) {
 
 export async function compile(source, options = {}) {
   const root = await packageRoot(source)
-  const bin = options.blood ?? process.env.BLOOD_BIN ?? "blood"
+  const bin = compilerBin(options)
   const compiler = await bloodVersion(bin, root)
   return usingTemp(async dir => {
-    const { file, header } = await buildBinary(bin, root, dir)
+    const { file, header, scope } = await buildBinary(bin, root, dir)
     const bytes = await readFile(file)
     const binary = inspectWasm(bytes, { raw: options.typesOnly })
     const common = { binary, compiler, root, header }
     if (options.typesOnly) return { ...common, abi: null, wasm: bytes }
-    const declarations = await signatures(bin, root)
+    const declarations = await signatures(bin, root, scope)
     const abi = deriveABI({ declarations, header, binary, compiler, stateVersion: options.stateVersion })
     return { ...common, abi, wasm: tagModule(bytes, abi) }
   })
