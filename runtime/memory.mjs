@@ -106,7 +106,9 @@ export function storage(ctx) {
 
   for (const record of ctx.abi.records) {
     const { name, size, fields } = record
-    function view(item, index, single) {
+    // A block function can leak into the enclosing scope when a bundler
+    // emits a classic Worker. A lexical binding also survives name mangling.
+    const view = (item, index, single) => {
       check(item)
       if (!Number.isInteger(index) || index < 0 || index >= item.length) {
         throw new RangeError(`${name} record index out of range`)
