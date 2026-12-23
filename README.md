@@ -14,6 +14,12 @@ state.dispose()
 
 Bloodwire is an independent Apache-2.0 project for **Blood 0.0.19** and `wasm32-unknown-unknown`. The compiler is pre-alpha. This preview checks the compiler version and rejects export shapes it can't verify. The generated package has no npm runtime dependencies.
 
+[User guide](docs/guide.md) · [Compatibility and benchmarks](docs/compatibility.md) · [Interactive Three.js example](examples/web) · [Releases](https://github.com/mwufi/bloodwire/releases)
+
+[![Lorenz attractor drawn from a live Blood buffer](docs/lorenz.png)](examples/web)
+
+The [attractor lab](examples/web) runs 16,384 particle trails in Blood. Three.js reads their positions from Wasm memory. Run `npm ci` and `npm run dev` with the compiler installed, or download `Bloodwire.html` from the releases page and open it offline. Press **I** to see calls, allocations and copied bytes per frame.
+
 ## Try it without a compiler
 
 With Node 22.13+ or Node 24, run the included Emberfall battle.
@@ -90,7 +96,7 @@ A compatible edit swaps the running module and copies live buffers and records i
 | A simulation or mesh | Allocate once with `sim.buffer.f32(count)`. Pass the handle to Blood. Re-read `.view` after calls and swaps. |
 | A flat `@repr(C)` record | Use `sim.struct.Player()` or `sim.struct.Player.array(count)` and `.at(index)`. Fields access Wasm memory directly. |
 | A worker | Await `worker()`. It owns a separate instance. Use its own handles for repeated calls. |
-| A renderer | Use `threeAttribute(THREE, positions, 3)` and call `.update()` before drawing, or use `writeGPU` and `writeGL`. GPU uploads still cost bandwidth. |
+| A renderer | Use `threeAttribute(THREE, positions, 3)` for automatic updates after Blood writes. Call `.update()` after direct JS edits. For other renderers use `writeGPU` and `writeGL`. GPU uploads still cost bandwidth. |
 
 Call `dispose()` on unused handles or on the whole instance. Don't reuse an old `.view` after a call that could grow memory. Writable arguments must be disjoint. A Wasm trap invalidates the instance. Use trusted modules only.
 
