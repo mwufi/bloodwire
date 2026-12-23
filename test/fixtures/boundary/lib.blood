@@ -1,0 +1,145 @@
+namespace boundary
+
+@repr(C) @derive(Copy)
+pub struct Player {
+    rank: u8
+    hp: f32
+    streak: i16
+    experience: u64
+    alive: bool
+}
+
+@export("heal")
+pub fn heal(mut players: [Player], points: f32) {
+    for p in mut players {
+        if p.alive {
+            p.hp += points
+            p.experience += 10
+            p.streak += 1
+            p.rank += 1
+        }
+    }
+}
+
+@export("advance")
+pub fn advance(mut player: Player) {
+    player.hp += 1.0
+}
+
+@export("scale_in_place")
+pub fn scale(mut values: [f32], factor: f32) {
+    for v in mut values { v *= factor }
+}
+
+@export("read_pair")
+pub fn read_pair(a: [u8], b: [u8]) -> u32 {
+    a[0].to_u32() + b[0].to_u32()
+}
+
+@export("axpy")
+pub fn axpy(factor: f64, src: [f64], mut dest: [f64], mut extra: [u8]) -> u32 {
+    for i in 0..src.len() {
+        dest[i] += factor * src[i]
+        extra[i] = 42
+    }
+    4294967295
+}
+
+@export("try_read")
+pub fn try_read(mut bytes: [u8], index: u32) -> u8 {
+    bytes[0] = 77
+    bytes[index.to_u64()]
+}
+
+@export("bump")
+pub fn bump(mut number: u32) { number += 1 }
+
+@export("ping") pub fn ping() -> u16 { 65535 }
+
+@export("echo_i8")
+pub fn echo_i8(x: i8) -> i8 { x }
+
+@export("echo_i16")
+pub fn echo_i16(x: i16) -> i16 { x }
+
+@export("echo_i32")
+pub fn echo_i32(x: i32) -> i32 { x }
+
+@export("echo_i64")
+pub fn echo_i64(x: i64) -> i64 { x }
+
+@export("echo_u8")
+pub fn echo_u8(x: u8) -> u8 { x }
+
+@export("echo_u16")
+pub fn echo_u16(x: u16) -> u16 { x }
+
+@export("echo_u32")
+pub fn echo_u32(x: u32) -> u32 { x }
+
+@export("echo_u64")
+pub fn echo_u64(x: u64) -> u64 { x }
+
+@export("echo_f32")
+pub fn echo_f32(x: f32) -> f32 { x }
+
+@export("echo_f64")
+pub fn echo_f64(x: f64) -> f64 { x }
+
+@export("echo_bool")
+pub fn echo_bool(x: bool) -> bool { x }
+
+@export("copy_i8")
+pub fn copy_i8(source: [i8], mut dest: [i8]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_i16")
+pub fn copy_i16(source: [i16], mut dest: [i16]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_i32")
+pub fn copy_i32(source: [i32], mut dest: [i32]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_i64")
+pub fn copy_i64(source: [i64], mut dest: [i64]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_u8")
+pub fn copy_u8(source: [u8], mut dest: [u8]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_u16")
+pub fn copy_u16(source: [u16], mut dest: [u16]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_u32")
+pub fn copy_u32(source: [u32], mut dest: [u32]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_u64")
+pub fn copy_u64(source: [u64], mut dest: [u64]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_f32")
+pub fn copy_f32(source: [f32], mut dest: [f32]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_f64")
+pub fn copy_f64(source: [f64], mut dest: [f64]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}
+
+@export("copy_bool")
+pub fn copy_bool(source: [bool], mut dest: [bool]) {
+    for i in 0..source.len() { dest[i] = source[i] }
+}

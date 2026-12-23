@@ -1,0 +1,5 @@
+Package {
+  name: "boundary"
+  version: "0.1.0"
+  ffi: Ffi { symbols: ["echo_*", "copy_*", "ping", "heal", "advance", "axpy", "read_pair", "bump", "try_read", "scale_in_place"] }
+}

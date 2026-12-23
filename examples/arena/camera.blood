@@ -1,0 +1,39 @@
+namespace sim
+
+// Output is eye XYZ, target XYZ and vertical field of view in degrees.
+// A second buffer keeps a camera move from changing any gameplay state.
+@export("frame_camera")
+pub fn frame_camera(mut lens: [f32], x: f32, z: f32, yaw: f32, tilt: f32, zoom: f32, aspect: f32, subject: u32, focus_y: f32) {
+    if lens.len() < 7 { return }
+    let sx = std.f32.sin(yaw)
+    let cz = std.f32.cos(yaw)
+    let portrait = std.f32.clamp((1.22-aspect)*1.4, 0.0, 1.0)
+    if subject == 0 {
+        // Raise the camera for melee so the ring of a stomp is visible.
+        let distance = length(x,z+6.0)
+        let near = std.f32.clamp((15.0-distance)/11.0, 0.0, 1.0)
+        let shoulder = (1.77-0.45*near)*(1.0-0.58*portrait)
+        let back = (7.12+1.1*near)*zoom
+        lens[0] = x-back*sx+shoulder*cz
+        lens[1] = (2.85+2.15*near+tilt*6.0)*zoom
+        lens[2] = z+back*cz+shoulder*sx
+        lens[3] = x+distance*sx
+        lens[4] = 1.09+0.74*near-tilt*9.0
+        lens[5] = z-distance*cz
+        lens[6] = 42.0+13.0*near+22.0*portrait
+        return
+    }
+
+    // In photo mode the subject stays fixed. Constrain the lens above
+    // the stone and use a longer focal length for close portraits.
+    let radius: f32 = if subject == 1 { 12.8 } else if subject == 2 { 4.7 } else { 17.6 }
+    let d = radius*(0.52+zoom*0.48)
+    let r = d*std.f32.cos(tilt)
+    lens[0] = x-r*sx
+    lens[1] = std.f32.max(0.39,focus_y+d*std.f32.sin(tilt))
+    lens[2] = z+r*cz
+    lens[3] = x
+    lens[4] = focus_y
+    lens[5] = z
+    lens[6] = (19.0+zoom*14.0)*(1.0+0.52*portrait)
+}

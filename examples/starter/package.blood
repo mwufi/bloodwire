@@ -1,0 +1,5 @@
+Package {
+  name: "motion"
+  version: "0.1.0"
+  ffi: Ffi { symbols: ["step", "move_players", "sum_bytes"] }
+}

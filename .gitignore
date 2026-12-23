@@ -1,0 +1,12 @@
+node_modules/
+.blood/
+.bloodwire-*/
+*.tgz
+dist/
+coverage/
+.DS_Store
+*.log
+*.tsbuildinfo
+examples/**/generated/
+test/types/generated/
+test/types/imports/

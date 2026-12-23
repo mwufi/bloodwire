@@ -1,0 +1,5 @@
+Package {
+  name: "sim"
+  version: "1.0.0"
+  ffi: Ffi { symbols: ["reset", "approach", "step", "range_mesh", "frame_camera", "sparks"] }
+}

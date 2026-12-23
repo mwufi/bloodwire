@@ -1,0 +1,32 @@
+namespace motion
+
+@repr(C) @derive(Copy)
+pub struct Player {
+    x: f32
+    speed: f32
+    health: u32
+}
+
+// Position and speed alternate in the same buffer.
+@export("step")
+pub fn step(mut state: [f32], dt: f32) {
+    let i: u64 = 0
+    while i + 1 < state.len() {
+        state[i] += state[i + 1] * dt
+        i += 2
+    }
+}
+
+@export("move_players")
+pub fn advance(mut players: [Player], dt: f32) {
+    for p in mut players {
+        if p.health > 0 { p.x += p.speed * dt }
+    }
+}
+
+@export("sum_bytes")
+pub fn sum(values: [u8]) -> u64 {
+    let total: u64 = 0
+    for v in values { total += v.to_u64() }
+    total
+}

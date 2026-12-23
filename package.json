@@ -1,0 +1,78 @@
+{
+  "name": "bloodwire",
+  "version": "0.1.0",
+  "description": "Generate typed JavaScript bindings for Blood WebAssembly, with persistent buffers, workers and Vite hot reload.",
+  "license": "Apache-2.0",
+  "author": "mwufi",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "bloodwire": "bin/bloodwire.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.mts",
+      "import": "./src/index.mjs"
+    },
+    "./runtime": {
+      "types": "./runtime/index.d.mts",
+      "import": "./runtime/index.mjs"
+    },
+    "./vite": {
+      "types": "./src/vite.d.mts",
+      "import": "./src/vite.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "src",
+    "runtime",
+    "licenses",
+    "NOTICE",
+    "docs",
+    "examples/starter/*.blood",
+    "examples/starter/compare.mjs",
+    "examples/starter/demo.mjs"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mwufi/bloodwire.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mwufi/bloodwire/issues"
+  },
+  "homepage": "https://github.com/mwufi/bloodwire#readme",
+  "keywords": [
+    "blood",
+    "wasm",
+    "webassembly",
+    "typescript",
+    "ffi",
+    "vite",
+    "bindings"
+  ],
+  "scripts": {
+    "test": "node --test --test-concurrency=2 test/*.test.mjs",
+    "test:compiler": "node --test --test-concurrency=1 test/compiler/*.test.mjs",
+    "test:types": "node test/types/generate.mjs && tsc -p test/types",
+    "test:pack": "node scripts/test-pack.mjs",
+    "verify": "npm test && npm run test:types && npm run test:compiler && npm run test:pack",
+    "fixtures": "node scripts/fixtures.mjs",
+    "demo": "node examples/demo.mjs",
+    "bench": "node scripts/bench.mjs",
+    "test:gpu": "node scripts/gpu.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/three": "^0.180.0",
+    "@webgpu/types": "^0.1.72",
+    "jsdom": "27.4.0",
+    "three": "0.180.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.5",
+    "ws": "^8.18.3"
+  }
+}
