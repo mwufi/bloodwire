@@ -32,7 +32,7 @@
     "runtime",
     "licenses",
     "NOTICE",
-    "docs",
+    "docs/*.md",
     "examples/starter/*.blood",
     "examples/starter/compare.mjs",
     "examples/starter/demo.mjs"
@@ -63,7 +63,9 @@
     "fixtures": "node scripts/fixtures.mjs",
     "demo": "node examples/demo.mjs",
     "bench": "node scripts/bench.mjs",
-    "test:gpu": "node scripts/gpu.mjs"
+    "test:gpu": "node scripts/gpu.mjs",
+    "dev": "vite --config examples/web/vite.config.mjs",
+    "build:demo": "node scripts/web.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

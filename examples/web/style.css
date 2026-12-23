@@ -1,0 +1,84 @@
+:root {
+  color-scheme: dark;
+  --bg: #06070c; --accent: #ff725d; --text: #f6f6f8; --muted: #aaaab6;
+  --line: #ffffff21; --pad: clamp(20px, 4vw, 80px);
+  font: 15px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--text); background: var(--bg); font-synthesis: none;
+}
+* { box-sizing: border-box }
+body, p, h1 { margin: 0 }
+main { height: 100vh; height: 100dvh; position: relative; overflow: hidden; isolation: isolate }
+canvas { position: absolute; width: 100%; height: 94%; top: 0; cursor: grab; touch-action: none; outline-offset: -4px }
+canvas:active { cursor: grabbing }
+header, .identity, nav, .controls, .tabs, .group, .speed, button, a { display: flex; align-items: center }
+header { position: absolute; top: clamp(20px, 4vh, 48px); left: var(--pad); right: var(--pad); justify-content: space-between; pointer-events: none }
+.identity { gap: 10px; font-weight: 620; letter-spacing: -.045em; font-size: 22px }
+.identity svg { color: #ff654e }
+.identity span { border-left: 1px solid #ffffff33; padding-left: 20px; margin-left: 10px; color: var(--muted); font: 450 14px/1.45 system-ui; letter-spacing: -.01em }
+nav { gap: 22px; pointer-events: auto }
+button, a { border: 0; background: transparent; border-radius: 12px; text-decoration: none; color: #c1c2cd; line-height: 1.2; font-family: inherit; font-size: 14px; font-weight: 540; gap: 7px; cursor: pointer; padding: 0; justify-content: center }
+button:hover, a:hover { color: #fff }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+button svg, a svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; fill: none }
+#inspect { border: 1px solid var(--line); padding: 10px 15px; border-radius: 30px; background: #101117bf }
+#inspect[aria-pressed=true] { border-color: var(--accent); color: var(--accent) }
+.name, .numbers, .hint { position: absolute; pointer-events: none }
+.name { bottom: clamp(132px, 19vh, 220px); left: var(--pad); text-shadow: 0 2px 15px var(--bg) }
+#index, #constants, .numbers, output { font: 500 13px/1.6 ui-monospace, "SFMono-Regular", Consolas, monospace; font-variant-numeric: tabular-nums }
+#index { font-size: 12px; letter-spacing: .08em; color: var(--accent) }
+#constants { white-space: pre }
+#constants, .numbers, .hint { color: var(--muted) }
+h1 { font-size: clamp(48px, 5.6vw, 100px); line-height: 1.12; font-weight: 440; letter-spacing: -.065em; margin: 4px 0 12px -.045em }
+.numbers { display: grid; gap: 4px; bottom: clamp(132px, 19vh, 220px); right: var(--pad); text-align: right; font-size: 12px }
+.numbers b { font-weight: 500; color: var(--text) }
+.controls { position: absolute; left: 50%; bottom: 50px; transform: translateX(-50%); gap: 15px; border-radius: 40px; border: 1px solid var(--line); padding: 9px 20px 9px 10px; background: #14151ce8; box-shadow: 0 10px 35px #0006; backdrop-filter: blur(16px) }
+.tabs { gap: 2px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0 14px }
+.tabs button { border-radius: 22px; padding: 11px 18px }
+.tabs button[aria-pressed=true] { background: #ffffff16; color: #fff }
+.tabs button[aria-pressed=true]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent) }
+.group { gap: 4px }
+.round { width: 40px; height: 40px; border-radius: 50% }
+.round:hover { background: #ffffff12 }
+#play { background: var(--accent); color: #08070b }
+#play svg { stroke-width: 2.8; width: 21px; height: 21px }
+#play:hover { filter: brightness(1.14) }
+#play .play, #play[aria-label=Play] .pause { display: none }
+#play[aria-label=Play] .play { display: block }
+.speed { gap: 8px; color: var(--muted); font-size: 13px }
+input { accent-color: var(--accent); width: 74px; height: 4px; margin: 0; cursor: pointer }
+output { color: #e3e3ed; width: 40px; text-align: right }
+.hint { bottom: 18px; text-align: center; width: 100%; font-size: 12px }
+.hint span { margin: 0 7px }
+#panel aside { bottom: auto; top: 98px; right: var(--pad) }
+#error, noscript { position: absolute; top: 45%; left: 50%; transform: translate(-50%,-50%); padding: 18px; border: 1px solid #ff675c; border-radius: 10px; background: var(--bg) }
+@media (max-width: 900px) {
+  .identity span, .speed span { display: none }
+  .controls { gap: 9px }
+  .tabs { padding: 0 9px }
+  .tabs button { padding: 11px 13px }
+  .numbers, .name { bottom: 132px }
+}
+@media (max-width: 650px) {
+  .identity { font-size: 19px; gap: 6px }
+  .identity svg { width: 23px }
+  #inspect { font-size: 12px; padding: 8px 12px }
+  nav { gap: 12px }
+  nav a { font-size: 0; gap: 0 }
+  nav a svg { width: 21px; height: 21px }
+  .name { bottom: auto; top: 12% }
+  .numbers { top: 13%; bottom: auto; font-size: 10px; gap: 2px }
+  #index, #constants { font-size: 10px }
+  h1 { font-size: 42px; margin: 0 0 4px }
+  canvas { top: 13%; height: 72% }
+  .controls { bottom: max(20px, env(safe-area-inset-bottom)); width: min(90%, 380px); flex-wrap: wrap; padding: 8px 12px 12px; border-radius: 26px; justify-content: space-between }
+  .tabs { order: -1; width: 100%; border: 0; padding: 0; justify-content: space-evenly }
+  .tabs button { flex: 1; font-size: 13px; padding: 10px 4px }
+  .hint { display: none }
+  input { width: 25vw }
+  #panel aside { top: 70px }
+}
+@media (max-height: 560px) {
+  header { top: 14px }
+  .name, .numbers, .hint { display: none }
+  .controls { bottom: 12px; zoom: .86 }
+}

@@ -1,0 +1,90 @@
+namespace flow
+
+// All three systems share one layout. Edit the equations while the app runs.
+@repr(C) @derive(Copy)
+pub struct Flow {
+    model: u32
+    ticks: u32
+    elapsed: f32
+}
+
+@derive(Copy)
+priv struct Point {
+    x: f32
+    y: f32
+    z: f32
+}
+
+priv fn field(p: Point, model: u32) -> Point {
+    let x = p.x
+    let y = p.y
+    let z = p.z
+    if model == 1 {
+        // Aizawa
+        return Point {
+            x: (z - 0.7)*x - 3.5*y
+            y: 3.5*x + (z - 0.7)*y
+            z: 0.6 + 0.95*z - z*z*z/3.0 - (x*x + y*y)*(1.0 + 0.25*z) + 0.1*z*x*x*x
+        }
+    }
+    if model == 2 {
+        // Rössler
+        return Point { x: -y-z, y: x+0.2*y, z: 0.2+z*(x-5.7) }
+    }
+    // Lorenz
+    Point { x: 10.0*(y-x), y: x*(28.0-z)-y, z: x*y-2.6666667*z }
+}
+
+priv fn stride(model: u32) -> f32 {
+    if model == 1 { 0.04 } else if model == 2 { 0.045 } else { 0.007 }
+}
+
+priv fn shift(p: Point, v: Point, h: f32) -> Point {
+    Point { x: p.x+h*v.x, y: p.y+h*v.y, z: p.z+h*v.z }
+}
+
+// Two midpoint steps are short enough to follow even the tightest turns.
+priv fn integrate(p: Point, model: u32, h: f32) -> Point {
+    let v = field(p, model)
+    let half = shift(p, field(shift(p, v, h*0.25), model), h*0.5)
+    let mid = shift(half, field(half, model), h*0.25)
+    shift(half, field(mid, model), h*0.5)
+}
+
+priv fn store(mut trail: [f32], i: u64, p: Point) {
+    trail[i] = p.x
+    trail[i+1] = p.y
+    trail[i+2] = p.z
+}
+
+// Eight xyz samples per particle, with the newest first. Seed along the
+// attractor so the first frame already shows its shape.
+@export("seed")
+pub fn seed(mut flow: Flow, mut trail: [f32], model: u32) {
+    flow.model = model
+    flow.ticks = 0
+    flow.elapsed = 0.0
+    let h = stride(model)
+    let p = Point { x: 0.1, y: 0.0, z: 0.0 }
+    for i in 0..1800 { p = integrate(p, model, h) }
+    for i in 0..(trail.len()/24) {
+        p = integrate(p, model, h*(0.05 + 0.9*(i%53).to_f32()/53.0))
+        for j in 0..8 {
+            p = integrate(p, model, h)
+            store(mut trail, i*24 + (7-j)*3, p)
+        }
+    }
+}
+
+@export("advance")
+pub fn advance(mut flow: Flow, mut trail: [f32]) {
+    let h = stride(flow.model)
+    for i in 0..(trail.len()/24) {
+        let k = i*24
+        let p = Point { x: trail[k], y: trail[k+1], z: trail[k+2] }
+        for j in 0..21 { trail[k+23-j] = trail[k+20-j] }
+        store(mut trail, k, integrate(p, flow.model, h))
+    }
+    flow.ticks += 1
+    flow.elapsed += h
+}

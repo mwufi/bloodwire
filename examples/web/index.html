@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#06070c">
+  <title>Attractor lab · Bloodwire</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <canvas aria-label="Animated particle trails. Drag to orbit and scroll to zoom." tabindex="0"></canvas>
+    <header>
+      <div class="identity">
+        <svg viewBox="0 0 32 36" width="28" height="32" aria-hidden="true"><path fill="currentColor" d="M16 0C14 7 2 16 2 22a14 14 0 0 0 28 0C30 16 18 7 16 0Z"/><path d="M0 22h9l4-6 5 12 4-6h10" stroke="#06070c" stroke-width="2.4" fill="none" stroke-linejoin="round"/></svg>
+        Bloodwire<span>Attractor lab</span>
+      </div>
+      <nav>
+        <button id="inspect" aria-pressed="false" title="Toggle performance inspector (I)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9m5 7V3m5 13V7m4 9v-4"/></svg>Inspector
+        </button>
+        <a aria-label="View source on GitHub" href="https://github.com/mwufi/bloodwire/tree/main/examples/web" target="_blank" rel="noreferrer">Source
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg>
+        </a>
+      </nav>
+    </header>
+    <section class="name" aria-live="polite">
+      <p id="index">01 / 03</p>
+      <h1 id="system">Lorenz</h1>
+      <p id="constants">σ 10 &nbsp; ρ 28 &nbsp; β 8/3</p>
+    </section>
+    <div class="numbers">
+      <span><b id="count">16,384</b> particles</span>
+      <span><b id="time">—</b> ms / step</span>
+      <span><b id="copy">—</b> B copied / frame</span>
+    </div>
+    <div class="controls">
+      <div class="group" aria-label="Playback">
+        <button id="play" class="round" aria-label="Pause" title="Play or pause (Space)">
+          <svg class="pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10m6-10v10"/></svg>
+          <svg class="play" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 3v14l11-7Z"/></svg>
+        </button>
+        <button id="reset" class="round" aria-label="Reset view and particles" title="Reset (R)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5m-5 0a7 7 0 1 1 1 6"/></svg>
+        </button>
+      </div>
+      <div class="tabs" role="group" aria-label="Attractor">
+        <button data-id="0" aria-pressed="true">Lorenz</button>
+        <button data-id="1" aria-pressed="false">Aizawa</button>
+        <button data-id="2" aria-pressed="false">Rössler</button>
+      </div>
+      <label class="speed">
+        <span>Speed</span>
+        <input id="speed" type="range" min="0.25" max="2" step="0.25" value="1" aria-label="Playback speed">
+        <output for="speed">1×</output>
+      </label>
+    </div>
+    <p class="hint">Drag to orbit <span>·</span> Scroll to zoom</p>
+    <div id="panel"></div>
+    <p id="error" role="alert" hidden></p>
+    <noscript>Enable JavaScript and WebGL 2 to run the simulation.</noscript>
+  </main>
+  <script type="module" src="./main.mjs"></script>
+</body>
+</html>
